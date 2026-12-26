@@ -1,10 +1,16 @@
 # PostPilot AI
 
-PostPilot AI is a social content dashboard for drafting, reviewing, scheduling, and tracking social posts. The app's home route (`/`) opens the Overview dashboard directly. It uses a Next.js interface and an n8n Cloud webhook for AI and publishing actions.
+PostPilot AI is an AI-assisted social media workspace. It helps creators and teams turn an idea into a platform-ready post, review drafts, plan publishing, and track post activity from one dashboard.
+
+To create a post, enter a topic and choose a platform and tone. PostPilot sends that request to your n8n workflow, which connects to the AI service and social platforms that you configure. The dashboard also includes draft review, approvals, a publishing calendar, post history, analytics, failed-post notices, and a 30-day challenge tracker. The app's home route (`/`) opens the PostPilot Overview dashboard directly.
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fbethesky01%2Fpostpilot-ai&project-name=postpilot-ai)
 
-Click **Deploy with Vercel**, connect your GitHub account, and deploy the repository. Vercel gives you a live dashboard URL; opening that URL goes straight to the PostPilot Overview. Connect the repository to Vercel once and future pushes to the production branch deploy automatically. The dashboard itself can open before n8n is configured; generation and live workflow data need the n8n settings below.
+## Visit here
+
+- **Live website:** Add the URL Vercel gives you after the first deployment. The live site opens directly to the dashboard.
+- **Deploy the website:** Click the Vercel button above to connect this GitHub repository and create the live URL.
+- **Source code:** [github.com/bethesky01/postpilot-ai](https://github.com/bethesky01/postpilot-ai)
 
 ## Dashboard features
 
@@ -31,10 +37,10 @@ Open <http://localhost:3000>. Restart the dev server after changing `.env.local`
 
 1. In n8n, create a workflow with a **Webhook** trigger using `POST` and a **Respond to Webhook** node at the end. Activate the workflow and copy its **Production URL**.
 2. Configure the workflow to accept the `x-postpilot-key` header. Compare it with a secret stored in n8n credentials or an environment variable; reject the request if it does not match. Do not put the secret in workflow response data.
-3. Add the production webhook URL to `N8N_MASTER_URL` and the same shared secret to `N8N_API_KEY`. For local development, put them in `postpilot-ai/.env.local`. For the hosted dashboard, add them under your Vercel project's **Settings → Environment Variables** and redeploy.
+3. Add `N8N_MASTER_URL` with the production webhook URL and `N8N_API_KEY` with the matching shared secret. For local development, set both in `.env.local` beside this README. For the hosted dashboard, add both under your Vercel project settings in Environment Variables, then redeploy.
 4. In the workflow, read the incoming JSON action and route it to your content generation, approval, publishing, stats, history, or calendar logic. Add the AI and social platform credentials inside n8n.
 5. Return JSON from **Respond to Webhook**. Every successful response must include `"success": true`.
-6. Visit **Integrations → Test workflow** in PostPilot. The test sends `{ "action": "get_stats" }`.
+6. In PostPilot, open Integrations and choose Test workflow. The test sends the get_stats action.
 
 `N8N_API_KEY` stores the shared secret that your workflow checks in the request header. The app calls the webhook from its server route, so the secret stays on the server.
 
@@ -80,3 +86,7 @@ npm run start
 ```
 
 `npm run start` serves the last successful production build.
+
+## Tags
+
+#PostPilotAI #AIContentCreation #SocialMediaManagement #ContentAutomation #NextJS #n8n
