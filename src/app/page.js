@@ -1,69 +1,84 @@
-import Image from "next/image";
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { AlertCircle, ArrowRight, CheckCircle2, FileText, Send, Sparkles, Target } from "lucide-react";
+import DashboardLayout from "@/components/DashboardLayout";
+import StatCard from "@/components/StatCard";
+
+const emptyStats = { generated: 0, published: 0, drafts: 0, failed: 0 };
 
 export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.js
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+  const [stats, setStats] = useState(emptyStats);
+  const [recentPosts, setRecentPosts] = useState([]);
+  const [completedDays, setCompletedDays] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/n8n", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "get_stats" }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.success !== true) throw new Error(result.error || "Could not load dashboard data.");
+      const next = result.stats && typeof result.stats === "object" ? result.stats : {};
+      setStats(Object.fromEntries(Object.keys(emptyStats).map((key) => [key, Number.isFinite(Number(next[key])) ? Number(next[key]) : 0])));
+      setRecentPosts(Array.isArray(result.posts) ? result.posts.slice(0, 5) : []);
+    } catch (err) {
+      setError(err.message || "Could not load dashboard data.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      loadDashboard();
+      try {
+        const saved = JSON.parse(localStorage.getItem("postpilot-challenge") || "[]");
+        if (active && Array.isArray(saved)) setCompletedDays(saved.filter((day) => Number.isInteger(day) && day >= 1 && day <= 30));
+      } catch { /* Keep the dashboard available if browser storage is unavailable. */ }
+    });
+    return () => { active = false; };
+  }, [loadDashboard]);
+
+  const percent = Math.round(completedDays.length / 30 * 100);
+
+  return <DashboardLayout title="Overview">
+    <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+      <div><h2 className="text-2xl font-bold">Welcome to PostPilot AI</h2><p className="muted mt-2 text-sm">Create, review, and manage your social content.</p></div>
+      <Link href="/generator" className="flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-white hover:bg-violet-500"><Sparkles size={18} />Generate post</Link>
     </div>
-  );
+
+    {error && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-500/10 p-4 text-sm text-red-500"><span>{error}</span><button onClick={loadDashboard} disabled={loading} className="rounded-lg border border-red-500/30 px-3 py-2 disabled:opacity-50">Retry</button></div>}
+
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <StatCard title="Total generated" value={loading ? "…" : stats.generated} description="AI generated posts" icon={FileText} color="violet" />
+      <StatCard title="Published posts" value={loading ? "…" : stats.published} description="Successfully published" icon={Send} color="green" />
+      <StatCard title="Pending drafts" value={loading ? "…" : stats.drafts} description="Awaiting your review" icon={Target} color="blue" />
+      <StatCard title="Failed posts" value={loading ? "…" : stats.failed} description="Need attention" icon={AlertCircle} color="orange" />
+    </div>
+
+    <div className="mt-8 grid grid-cols-1 gap-5 xl:grid-cols-3">
+      <section className="panel p-6 xl:col-span-2">
+        <div className="mb-6 flex items-center justify-between gap-3"><div><h3 className="text-lg font-semibold">30 day challenge</h3><p className="muted mt-1 text-sm">Track your learning and posting journey</p></div><Link href="/tracker" className="text-sm text-violet-500">Open tracker →</Link></div>
+        <div className="h-3 overflow-hidden rounded-full bg-[var(--border)]"><div className="h-full rounded-full bg-violet-500 transition-all" style={{ width: `${percent}%` }} /></div>
+        <div className="muted mt-3 flex justify-between text-xs"><span>{completedDays.length} / 30 completed</span><span>{percent}%</span></div>
+        <div className="mt-6 grid grid-cols-6 gap-2 sm:grid-cols-10">{Array.from({ length: 30 }, (_, index) => <div key={index} className={`flex aspect-square items-center justify-center rounded-lg border text-sm ${completedDays.includes(index + 1) ? "border-violet-500 bg-violet-600 text-white" : "border-[var(--border)] muted"}`}>{index + 1}</div>)}</div>
+      </section>
+
+      <section className="panel p-6"><h3 className="mb-5 text-lg font-semibold">Quick actions</h3><div className="space-y-3">{[["Generate a post", "/generator", Sparkles], ["Review drafts", "/approvals", CheckCircle2], ["View calendar", "/calendar", Target], ["View analytics", "/analytics", Send]].map(([label, href, Icon]) => <Link href={href} key={href} className="flex items-center justify-between rounded-xl border border-transparent bg-[var(--background)] p-3 hover:border-violet-500"><span className="flex items-center gap-3 text-sm"><Icon size={18} className="text-violet-500" />{label}</span><ArrowRight size={16} /></Link>)}</div></section>
+    </div>
+
+    <section className="panel mt-8 p-6"><div className="mb-5 flex items-center justify-between gap-3"><h3 className="text-lg font-semibold">Recent posts</h3><Link href="/history" className="text-sm text-violet-500">View all →</Link></div>
+      {loading ? <p className="muted text-sm">Loading posts…</p> : recentPosts.length === 0 ? <p className="muted text-sm">No posts available yet. Generate your first post.</p> : <div className="space-y-3">{recentPosts.map((post, index) => <article key={post.post_id || post.id || index} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--background)] p-3"><div><p className="text-sm font-medium">{post.topic || post.title || post.platform || "Post"}</p><p className="muted mt-1 text-xs">{post.platform || "Platform not specified"}</p></div><span className="text-xs text-violet-500">{post.status || "draft"}</span></article>)}</div>}
+    </section>
+  </DashboardLayout>;
 }
